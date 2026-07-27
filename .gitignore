@@ -1,0 +1,18 @@
+# Dependencias
+node_modules/
+
+# Artefactos de empaquetado del binario (Node SEA)
+/dist/
+sea-prep.blob
+cart-tui
+cart-tui.exe
+cart-tui-*
+
+# Reportes de cobertura
+coverage/
+
+# Archivos de entorno / editor
+.vscode/
+.idea/
+*.log
+.DS_Store

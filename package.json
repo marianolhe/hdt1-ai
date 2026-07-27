@@ -1,0 +1,24 @@
+{
+  "name": "shop502-cart-tui",
+  "version": "1.0.0",
+  "description": "POC de una TUI para el manejo del carrito de compras anonimo de Shop 502",
+  "main": "index.js",
+  "bin": {
+    "cart-tui": "index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "lint": "find . \\( -path ./node_modules -o -path ./dist -o -path ./.git \\) -prune -o -name '*.js' -print | xargs -n1 node --check",
+    "test": "node --test",
+    "test:coverage": "node --test --experimental-test-coverage",
+    "build:bundle": "esbuild index.js --bundle --platform=node --outfile=dist/bundle.cjs --format=cjs"
+  },
+  "license": "MIT",
+  "dependencies": {},
+  "devDependencies": {
+    "esbuild": "0.28.1"
+  }
+}
