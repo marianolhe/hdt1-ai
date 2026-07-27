@@ -1,0 +1,94 @@
+name: CD
+
+# Publica el binario nativo de la TUI como GitHub Artifact cada vez que
+# se hace merge a main (requisito de Shop 502). El binario se genera con
+# la característica oficial de Node.js "Single Executable Applications".
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compilar y publicar binario (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: cart-tui-linux
+            binary: cart-tui
+          - os: macos-latest
+            asset: cart-tui-macos
+            binary: cart-tui
+          - os: windows-latest
+            asset: cart-tui-windows
+            binary: cart-tui.exe
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Ejecutar tests con cobertura
+        run: npm run test:coverage
+
+      - name: Empaquetar la app en un solo archivo
+        run: npm run build:bundle
+
+      - name: Generar blob SEA
+        run: node --experimental-sea-config sea-config.json
+
+      - name: Copiar binario de Node (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: cp "$(command -v node)" "${{ matrix.binary }}"
+
+      - name: Copiar binario de Node (Windows)
+        if: runner.os == 'Windows'
+        run: node -e "require('fs').copyFileSync(process.execPath, '${{ matrix.binary }}')"
+
+      - name: Quitar firma del binario (macOS)
+        if: runner.os == 'macOS'
+        run: codesign --remove-signature "${{ matrix.binary }}"
+
+      - name: Inyectar blob en el binario (Linux)
+        if: runner.os == 'Linux'
+        run: >
+          npx --yes postject "${{ matrix.binary }}" NODE_SEA_BLOB sea-prep.blob
+          --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2
+
+      - name: Inyectar blob en el binario (macOS)
+        if: runner.os == 'macOS'
+        run: >
+          npx --yes postject "${{ matrix.binary }}" NODE_SEA_BLOB sea-prep.blob
+          --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2
+          --macho-segment-name NODE_SEA
+
+      - name: Inyectar blob en el binario (Windows)
+        if: runner.os == 'Windows'
+        run: >
+          npx --yes postject "${{ matrix.binary }}" NODE_SEA_BLOB sea-prep.blob
+          --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2
+
+      - name: Re-firmar el binario (macOS)
+        if: runner.os == 'macOS'
+        run: codesign --sign - "${{ matrix.binary }}"
+
+      - name: Publicar binario como GitHub Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.binary }}
+          if-no-files-found: error
